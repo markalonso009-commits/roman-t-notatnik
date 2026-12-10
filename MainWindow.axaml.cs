@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Avalonia.Controls;
@@ -29,28 +30,32 @@ public partial class MainWindow : Window
             return;
         }
 
-        PrependNoteRound3(_notesFilePath, title, content, DateTime.Now);
+        string updatedContent = BuildPrependedMarkdown(_notesFilePath, title, content, DateTime.Now);
+        File.WriteAllText(_notesFilePath, updatedContent, new UTF8Encoding(false));
 
         TitleInput.Text = string.Empty;
         ContentInput.Text = string.Empty;
         LoadNotesFromDisk();
     }
 
-    public static void PrependNoteRound3(string filePath, string title, string content, DateTime createdAt)
+    public static string BuildPrependedMarkdown(string filePath, string title, string content, DateTime createdAt)
     {
-        string singleLineSafeTitle = title.Replace(" — ", " ");
-        string normalizedBody = content.Replace("\r\n", "\n").Trim();
-        string entry = $"## {createdAt:yyyy-MM-dd HH:mm} — {singleLineSafeTitle}\n{normalizedBody}";
+        string cleanTitle = title.Replace("\r", " ").Replace("\n", " ").Trim();
+        if (string.IsNullOrEmpty(cleanTitle))
+        {
+            cleanTitle = "(bez tytułu)";
+        }
+
+        string normalizedBody = content.Replace("\r\n", "\n").TrimEnd('\n');
+        string entry = $"## {createdAt:yyyy-MM-dd HH:mm} — {cleanTitle}\n{normalizedBody}";
 
         string existing = File.Exists(filePath)
-            ? File.ReadAllText(filePath, Encoding.UTF8).Trim()
+            ? File.ReadAllText(filePath, Encoding.UTF8).Replace("\r\n", "\n").Trim('\n')
             : string.Empty;
 
-        string updated = string.IsNullOrEmpty(existing)
+        return string.IsNullOrEmpty(existing)
             ? entry + "\n"
             : $"{entry}\n\n{existing}\n";
-
-        File.WriteAllText(filePath, updated, new UTF8Encoding(false));
     }
 
     private void LoadNotesFromDisk()
@@ -61,15 +66,40 @@ public partial class MainWindow : Window
         {
             foreach (string line in File.ReadAllLines(_notesFilePath, Encoding.UTF8))
             {
-                if (line.StartsWith("## "))
+                if (TryParseHeader(line, out string timestamp, out string title))
                 {
-                    string[] parts = line.Substring(3).Split(" — ");
-                    _titles.Add(parts.Length > 1 ? parts[1] : line.Substring(3));
+                    _titles.Add($"{timestamp} — {title}");
                 }
             }
         }
 
         NotesList.ItemsSource = _titles.ToArray();
+    }
+
+    private static bool TryParseHeader(string line, out string timestamp, out string title)
+    {
+        timestamp = string.Empty;
+        title = string.Empty;
+
+        if (!line.StartsWith("## ", StringComparison.Ordinal) || line.Length < 22)
+        {
+            return false;
+        }
+
+        string candidateDate = line.Substring(3, 16);
+        if (!DateTime.TryParseExact(candidateDate, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        {
+            return false;
+        }
+
+        if (string.CompareOrdinal(line, 19, " — ", 0, 3) != 0)
+        {
+            return false;
+        }
+
+        timestamp = candidateDate;
+        title = line.Substring(22);
+        return true;
     }
 
     private static string ResolveProjectDirectory()
