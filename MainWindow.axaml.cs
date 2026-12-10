@@ -29,24 +29,25 @@ public partial class MainWindow : Window
             return;
         }
 
-        PrependNoteRound2(_notesFilePath, title, content, DateTime.Now);
+        PrependNoteRound3(_notesFilePath, title, content, DateTime.Now);
 
         TitleInput.Text = string.Empty;
         ContentInput.Text = string.Empty;
         LoadNotesFromDisk();
     }
 
-    public static void PrependNoteRound2(string filePath, string title, string content, DateTime createdAt)
+    public static void PrependNoteRound3(string filePath, string title, string content, DateTime createdAt)
     {
-        string normalizedBody = content.Replace("\r\n", "\n");
-        string entry = $"## {createdAt:yyyy-MM-dd HH:mm:ss} - {title}\n{normalizedBody}\n";
+        string singleLineSafeTitle = title.Replace(" — ", " ");
+        string normalizedBody = content.Replace("\r\n", "\n").Trim();
+        string entry = $"## {createdAt:yyyy-MM-dd HH:mm} — {singleLineSafeTitle}\n{normalizedBody}";
 
         string existing = File.Exists(filePath)
             ? File.ReadAllText(filePath, Encoding.UTF8).Trim()
             : string.Empty;
 
         string updated = string.IsNullOrEmpty(existing)
-            ? entry
+            ? entry + "\n"
             : $"{entry}\n\n{existing}\n";
 
         File.WriteAllText(filePath, updated, new UTF8Encoding(false));
@@ -62,7 +63,8 @@ public partial class MainWindow : Window
             {
                 if (line.StartsWith("## "))
                 {
-                    _titles.Add(line.Substring(3));
+                    string[] parts = line.Substring(3).Split(" — ");
+                    _titles.Add(parts.Length > 1 ? parts[1] : line.Substring(3));
                 }
             }
         }
