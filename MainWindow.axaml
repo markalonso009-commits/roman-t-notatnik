@@ -24,6 +24,7 @@
                         Content="Zapisz notatkę"
                         Width="150"
                         Click="OnSaveClick" />
+                <TextBlock Name="StatusText" />
             </StackPanel>
 
             <DockPanel Grid.Column="2">

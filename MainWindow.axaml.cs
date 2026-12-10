@@ -31,7 +31,16 @@ public partial class MainWindow : Window
         }
 
         string updatedContent = BuildPrependedMarkdown(_notesFilePath, title, content, DateTime.Now);
-        File.WriteAllText(_notesFilePath, updatedContent, new UTF8Encoding(false));
+        try
+        {
+            File.WriteAllText(_notesFilePath, updatedContent, new UTF8Encoding(false));
+            StatusText.Text = "Zapisano";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Nie udało się zapisać: {ex.Message}";
+            return;
+        }
 
         TitleInput.Text = string.Empty;
         ContentInput.Text = string.Empty;
