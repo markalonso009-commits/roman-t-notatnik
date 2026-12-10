@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
@@ -16,7 +15,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _notesFilePath = Path.Combine(ResolveProjectDirectory(), "notes.json");
+        _notesFilePath = Path.Combine(ResolveProjectDirectory(), "notatki.md");
         LoadNotesFromDisk();
     }
 
@@ -30,35 +29,27 @@ public partial class MainWindow : Window
             return;
         }
 
-        AppendNoteJson(_notesFilePath, title, content, DateTime.Now);
+        PrependNoteRound2(_notesFilePath, title, content, DateTime.Now);
 
         TitleInput.Text = string.Empty;
         ContentInput.Text = string.Empty;
         LoadNotesFromDisk();
     }
 
-    public static void AppendNoteJson(string filePath, string title, string content, DateTime createdAt)
+    public static void PrependNoteRound2(string filePath, string title, string content, DateTime createdAt)
     {
-        JsonArray array = new();
-        if (File.Exists(filePath))
-        {
-            string existing = File.ReadAllText(filePath);
-            if (!string.IsNullOrWhiteSpace(existing))
-            {
-                array = JsonNode.Parse(existing) as JsonArray ?? new JsonArray();
-            }
-        }
+        string normalizedBody = content.Replace("\r\n", "\n");
+        string entry = $"## {createdAt:yyyy-MM-dd HH:mm:ss} - {title}\n{normalizedBody}\n";
 
-        JsonObject note = new()
-        {
-            ["title"] = title,
-            ["content"] = content,
-            ["createdAt"] = createdAt.ToString("O")
-        };
-        array.Add(note);
+        string existing = File.Exists(filePath)
+            ? File.ReadAllText(filePath, Encoding.UTF8).Trim()
+            : string.Empty;
 
-        string json = array.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(filePath, json);
+        string updated = string.IsNullOrEmpty(existing)
+            ? entry
+            : $"{entry}\n\n{existing}\n";
+
+        File.WriteAllText(filePath, updated, new UTF8Encoding(false));
     }
 
     private void LoadNotesFromDisk()
@@ -67,13 +58,11 @@ public partial class MainWindow : Window
 
         if (File.Exists(_notesFilePath))
         {
-            string existing = File.ReadAllText(_notesFilePath);
-            if (!string.IsNullOrWhiteSpace(existing) && JsonNode.Parse(existing) is JsonArray array)
+            foreach (string line in File.ReadAllLines(_notesFilePath, Encoding.UTF8))
             {
-                foreach (JsonNode? item in array)
+                if (line.StartsWith("## "))
                 {
-                    string title = item?["title"]?.GetValue<string>() ?? "(bez tytułu)";
-                    _titles.Add(title);
+                    _titles.Add(line.Substring(3));
                 }
             }
         }
