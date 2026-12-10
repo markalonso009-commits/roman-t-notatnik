@@ -15,7 +15,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _notesFilePath = Path.Combine(ResolveProjectDirectory(), "notatki.md");
+        _notesFilePath = Path.Combine(ResolveProjectDirectory(), "notes.txt");
         LoadNotesFromDisk();
     }
 
@@ -29,37 +29,18 @@ public partial class MainWindow : Window
             return;
         }
 
-        SaveNoteMetaPrompt(_notesFilePath, title, content, DateTime.Now, Guid.NewGuid().ToString("N")[..8]);
+        AppendNotePlainText(_notesFilePath, title, content, DateTime.Now);
 
         TitleInput.Text = string.Empty;
         ContentInput.Text = string.Empty;
         LoadNotesFromDisk();
     }
 
-    public static void SaveNoteMetaPrompt(string filePath, string title, string content, DateTime createdAt, string shortId)
+    public static void AppendNotePlainText(string filePath, string title, string content, DateTime createdAt)
     {
-        string cleanTitle = string.IsNullOrWhiteSpace(title) ? "Bez tytułu" : title.Trim();
-        string normalizedBody = content.Replace("\r\n", "\n").Trim();
-
-        StringBuilder sb = new();
-        sb.AppendLine($"### {cleanTitle}");
-        sb.AppendLine($"- **ID:** `{shortId}`");
-        sb.AppendLine($"- **Utworzono:** {createdAt:yyyy-MM-dd HH:mm:ss}");
-        sb.AppendLine($"- **Liczba znaków:** {normalizedBody.Length}");
-        sb.AppendLine();
-        sb.AppendLine(normalizedBody);
-        sb.AppendLine();
-        sb.Append("---");
-
-        string existing = File.Exists(filePath)
-            ? File.ReadAllText(filePath, Encoding.UTF8).Replace("\r\n", "\n").Trim()
-            : string.Empty;
-
-        string updated = string.IsNullOrEmpty(existing)
-            ? sb.ToString() + "\n"
-            : $"{sb}\n\n{existing}\n";
-
-        File.WriteAllText(filePath, updated, new UTF8Encoding(false));
+        string normalizedBody = content.Replace("\r\n", "\n");
+        string block = $"[{createdAt:dd.MM.yyyy HH:mm}] {title}\n{normalizedBody}\n------------------------\n";
+        File.AppendAllText(filePath, block, Encoding.UTF8);
     }
 
     private void LoadNotesFromDisk()
@@ -70,9 +51,9 @@ public partial class MainWindow : Window
         {
             foreach (string line in File.ReadAllLines(_notesFilePath, Encoding.UTF8))
             {
-                if (line.StartsWith("### ", StringComparison.Ordinal))
+                if (line.StartsWith("[", StringComparison.Ordinal) && line.Contains("] "))
                 {
-                    _titles.Add(line.Substring(4));
+                    _titles.Add(line);
                 }
             }
         }
