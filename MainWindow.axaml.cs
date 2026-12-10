@@ -12,11 +12,13 @@ public partial class MainWindow : Window
 {
     private readonly string _notesFilePath;
     private readonly List<string> _titles = new();
+    private readonly List<(string Timestamp, string Title, string Body)> _entries = new();
 
     public MainWindow()
     {
         InitializeComponent();
         _notesFilePath = Path.Combine(ResolveProjectDirectory(), "notatki.md");
+        NotesList.SelectionChanged += OnNoteSelectionChanged;
         LoadNotesFromDisk();
     }
 
@@ -44,7 +46,22 @@ public partial class MainWindow : Window
 
         TitleInput.Text = string.Empty;
         ContentInput.Text = string.Empty;
+        NotesList.SelectedIndex = -1;
         LoadNotesFromDisk();
+    }
+
+    private void OnNoteSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        int index = NotesList.SelectedIndex;
+        if (index < 0 || index >= _entries.Count)
+        {
+            return;
+        }
+
+        var selected = _entries[index];
+        TitleInput.Text = selected.Title;
+        ContentInput.Text = selected.Body;
+        StatusText.Text = $"Wczytano podgląd z {selected.Timestamp}";
     }
 
     public static string BuildPrependedMarkdown(string filePath, string title, string content, DateTime createdAt)
@@ -70,16 +87,40 @@ public partial class MainWindow : Window
     private void LoadNotesFromDisk()
     {
         _titles.Clear();
+        _entries.Clear();
 
         if (File.Exists(_notesFilePath))
         {
+            string? currentTimestamp = null;
+            string? currentTitle = null;
+            List<string> bodyLines = new();
+
+            void FlushCurrent()
+            {
+                if (currentTimestamp is not null && currentTitle is not null)
+                {
+                    string body = string.Join(Environment.NewLine, bodyLines).TrimEnd();
+                    _entries.Add((currentTimestamp, currentTitle, body));
+                    _titles.Add($"{currentTimestamp} — {currentTitle}");
+                }
+            }
+
             foreach (string line in File.ReadAllLines(_notesFilePath, Encoding.UTF8))
             {
                 if (TryParseHeader(line, out string timestamp, out string title))
                 {
-                    _titles.Add($"{timestamp} — {title}");
+                    FlushCurrent();
+                    currentTimestamp = timestamp;
+                    currentTitle = title;
+                    bodyLines.Clear();
+                }
+                else if (currentTimestamp is not null)
+                {
+                    bodyLines.Add(line);
                 }
             }
+
+            FlushCurrent();
         }
 
         NotesList.ItemsSource = _titles.ToArray();
