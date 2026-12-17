@@ -32,9 +32,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        string updatedContent = BuildPrependedMarkdown(_notesFilePath, title, content, DateTime.Now);
         try
         {
+            string updatedContent = BuildPrependedMarkdown(_notesFilePath, title, content, DateTime.Now);
             File.WriteAllText(_notesFilePath, updatedContent, new UTF8Encoding(false));
             StatusText.Text = "Zapisano";
         }
